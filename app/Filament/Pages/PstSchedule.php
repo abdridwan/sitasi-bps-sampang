@@ -21,7 +21,7 @@ class PstSchedule extends Page
     protected static ?string $slug = 'jadwal-petugas-pst';
 
     // sort
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 6;
 
     // group
     protected static ?string $navigationGroup = 'PST';

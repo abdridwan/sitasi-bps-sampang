@@ -39,7 +39,7 @@ class PstOfficerResource extends Resource
     protected static ?string $slug = 'petugas-pst';
 
     // sort
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 5;
 
     // group
     protected static ?string $navigationGroup = 'PST';

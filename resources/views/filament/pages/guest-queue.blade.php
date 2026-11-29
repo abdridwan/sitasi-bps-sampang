@@ -335,7 +335,7 @@
             // 2. Ubah setiap digit angka menjadi kata ejaan Bahasa Indonesia secara literal
             let angkaSpasi = angka.split('').map(digit => {
                 switch(digit) {
-                    case '0': return 'a null';
+                    case '0': return 'nol';
                     case '1': return 'satu';
                     case '2': return 'dua';
                     case '3': return 'tiga';
@@ -357,10 +357,10 @@
                 window.speechSynthesis.cancel();
 
                 // Format kalimat panggilan
-                const teksPanggilan = `Nomor antrean ${nomorBersih}, seelakan menuju ke meja paliyenan`;
+                const teksPanggilan = `Nomor antrean ${nomorBersih}, silakan menuju ke meja pelayanan`;
                 const utterance = new SpeechSynthesisUtterance(teksPanggilan);
                 utterance.lang = 'id-ID';
-                utterance.rate = 0.7; // Kecepatan suara
+                utterance.rate = 0.8; // Kecepatan suara
                 
                 window.speechSynthesis.speak(utterance);
             }

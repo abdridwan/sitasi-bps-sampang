@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\GuestQueueResource\ListGuestQueues;
-use App\Models\GuestBook;
 use App\Models\WaitingList;
 use Filament\Resources\Resource;
 

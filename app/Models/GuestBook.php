@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Model;
 
 #[Fillable([
@@ -19,5 +20,8 @@ use Illuminate\Database\Eloquent\Model;
     'status'])]
 class GuestBook extends Model
 {
-    //
+    public function queueRatings() : HasMany
+    {
+        return $this->hasMany(QueueRating::class);
+    }
 }

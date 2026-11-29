@@ -41,7 +41,7 @@ class WorkTeamResource extends Resource
     protected static ?string $slug = 'tim-kerja';
 
     // sort
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 4;
 
     // group
     protected static ?string $navigationGroup = 'PST';

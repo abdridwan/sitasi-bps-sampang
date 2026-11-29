@@ -16,6 +16,11 @@ class QueueRating extends Model
         ];
     }
 
+    public function guestBook(): BelongsTo
+    {
+        return $this->belongsTo(GuestBook::class, 'guest_book_id');
+    }
+
     public function pstOfficer() : BelongsTo
     {
         return $this->belongsTo(PstOfficer::class);
