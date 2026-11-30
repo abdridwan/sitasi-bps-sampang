@@ -6,6 +6,7 @@ use App\Filament\Resources\GuestQueueResource as GuestQueueResource;
 use App\Models\WaitingList;
 use Filament\Resources\Pages\Page;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class ListGuestQueues extends Page
 {
@@ -127,11 +128,17 @@ class ListGuestQueues extends Page
         // Cek latest tamu with status 'Diproses'
         $tamuDiproses = $rows
             ->where('status', 'Diproses')
-            ->sortByDesc('updated_at')
+            ->sortBy([
+                ['updated_at', 'desc'],
+                ['id', 'desc'],
+            ])
             ->first();
 
         if ($tamuDiproses && $tamuDiproses->id !== $this->latestProcessedId) {
             $this->latestProcessedId = $tamuDiproses->id;
+
+            // clear cache panggilan
+            Cache::pull("panggil_tamu_{$tamuDiproses->id}");
 
             // if modal is open, close modal
             $this->showModal = false;
@@ -141,6 +148,25 @@ class ListGuestQueues extends Page
                 'nomor'   => $tamuDiproses->nomor_antrean,
                 'petugas' => $tamuDiproses->petugas ?? 'Pelayanan',
             ]);
+
+            return;
+        }
+
+        // call again
+        foreach ($rows->where('status', 'Diproses') as $item) {
+            $callTs = Cache::pull("panggil_tamu_{$item->id}");
+
+            if ($callTs) {
+                $this->showModal = false;
+                $this->activeModalQueue = null;
+
+                $this->dispatch('putar-suara-antrean', [
+                    'nomor'   => $item->nomor_antrean,
+                    'petugas' => $item->petugas ?? 'Pelayanan',
+                ]);
+
+                return;
+            }
         }
     }
 
@@ -150,7 +176,7 @@ class ListGuestQueues extends Page
         $this->showModal = false;
         $this->activeModalQueue = null;
     }
-    
+
     protected function getViewData(): array
     {
         $listKeperluan = ['PST', 'NON PST'];

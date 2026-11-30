@@ -8,12 +8,11 @@ use Filament\Pages\Page;
 class RatingPage extends Page
 {
     // icon
-    protected static ?string $navigationIcon = 'heroicon-o-document-text';
+    protected static ?string $navigationIcon = 'heroicon-o-star';
 
     // title nav
     protected static ?string $navigationLabel = 'Rating Petugas';
 
-    // title
     // title
     protected static ?string $title = 'Rating Petugas';
 

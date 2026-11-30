@@ -16,4 +16,10 @@ class EditWaitingList extends EditRecord
             Actions\DeleteAction::make(),
         ];
     }
+
+    // redirect
+    protected function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
+    }
 }

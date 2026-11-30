@@ -317,54 +317,83 @@
     @endif
 
     <script>
-    document.addEventListener('livewire:initialized', () => {
-        Livewire.on('putar-suara-antrean', (event) => {
-            const nomor = event.nomor;
-            const petugas = event.petugas;
+    // Tunggu Livewire siap
+        document.addEventListener('livewire:initialized', () => {
+            // Cegah listener terdaftar dua kali
+            if (window.__antreanSoundBound) return;
+            window.__antreanSoundBound = true;
 
-            const data = Array.isArray(event) ? event[0] : event;
-            
-            let nomorVar = data?.nomor ?? '000';
-            let petugasVar = data?.petugas ?? 'Pelayanan';
-
-            // split huruf dan angka
-            let parts = String(nomorVar).split('-');
-            let huruf = parts[0] ?? ''; 
-            let angka = parts[1] ?? '';
-
-            // 2. Ubah setiap digit angka menjadi kata ejaan Bahasa Indonesia secara literal
-            let angkaSpasi = angka.split('').map(digit => {
-                switch(digit) {
-                    case '0': return 'nol';
-                    case '1': return 'satu';
-                    case '2': return 'dua';
-                    case '3': return 'tiga';
-                    case '4': return 'empat';
-                    case '5': return 'lima';
-                    case '6': return 'enam';
-                    case '7': return 'tujuh';
-                    case '8': return 'delapan';
-                    case '9': return 'sembilan';
-                    default: return digit;
-                }
-            }).join(' ');
-
-        // join again huruf dan angka 
-        let nomorBersih = angkaSpasi ? `${huruf} ${angkaSpasi}` : huruf;
-
-            if ('speechSynthesis' in window) {
-                // Hentikan suara sebelumnya agar tidak tumpang tindih
-                window.speechSynthesis.cancel();
-
-                // Format kalimat panggilan
-                const teksPanggilan = `Nomor antrean ${nomorBersih}, silakan menuju ke meja pelayanan`;
-                const utterance = new SpeechSynthesisUtterance(teksPanggilan);
-                utterance.lang = 'id-ID';
-                utterance.rate = 0.8; // Kecepatan suara
+            // catch event panggilan suara dari Livewire
+            Livewire.on('putar-suara-antrean', (event) => {
+                // get data event (bisa berupa object atau array)
+                const data = Array.isArray(event) ? event[0] : event;
                 
-                window.speechSynthesis.speak(utterance);
-            }
+                // split huruf dan angka, misal "A-005" -> "A" dan "005"
+                const nomorVar = String(data?.nomor ?? '000');
+                const parts = nomorVar.split('-');
+                const huruf = parts[0] ?? '';
+                const angka = parts[1] ?? '';
+                
+                // change each digit angka jadi kata Indonesia
+                const digitMap = {
+                    '0': 'nol',
+                    '1': 'satu',
+                    '2': 'dua',
+                    '3': 'tiga',
+                    '4': 'empat',
+                    '5': 'lima',
+                    '6': 'enam',
+                    '7': 'tujuh',
+                    '8': 'delapan',
+                    '9': 'sembilan',
+                };
+                
+                // join huruf dan ejaan angka, misal "A nol nol lima"
+                const angkaSpasi = angka
+                .split('')
+                .map((digit) => digitMap[digit] ?? digit)
+                .join(' ');
+                
+                const nomorBersih = angkaSpasi ? `${huruf} ${angkaSpasi}` : huruf;
+                
+                // Cek apakah browser mendukung text-to-speech
+                if (!('speechSynthesis' in window)) return;
+                
+                // Susun kalimat yang akan dibacakan
+                const teksPanggilan = `Nomor antrean ${nomorBersih}, silakan menuju ke meja pelayanan`;
+                console.warn('PUTAR SUARA:', teksPanggilan, 'at', new Date().toISOString());
+
+                // function for playing sound
+                const speakNow = () => {
+                    window.speechSynthesis.resume();
+
+                    const utterance = new SpeechSynthesisUtterance(teksPanggilan);
+                    utterance.lang = 'id-ID';
+                    utterance.rate = 0.9;
+
+                    // Simpan referensi agar tidak terhapus sebelum selesai bicara
+                    window.__activeUtterance = utterance;
+                    utterance.onend = () => {
+                        window.__activeUtterance = null;
+                    };
+                    utterance.onerror = () => {
+                        window.__activeUtterance = null;
+                    };
+
+                    window.speechSynthesis.speak(utterance);
+                };
+
+                // wait antrean before selesai dibaca
+                const waitAndSpeak = (retries = 0) => {
+                    if ((window.speechSynthesis.speaking || window.speechSynthesis.pending) && retries < 80) {
+                        setTimeout(() => waitAndSpeak(retries + 1), 150);
+                        return;
+                    }
+                    speakNow();
+                };
+
+                waitAndSpeak();
+                });
         });
-    });
     </script>
 </x-filament-panels::page>
