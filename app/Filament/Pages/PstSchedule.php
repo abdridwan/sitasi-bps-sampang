@@ -3,11 +3,13 @@
 namespace App\Filament\Pages;
 
 use App\Models\PstOfficer;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Filament\Pages\Page;
 
 class PstSchedule extends Page
 {
+    use HasPageShield;
     // icon
     protected static ?string $navigationIcon = 'heroicon-o-calendar';
 

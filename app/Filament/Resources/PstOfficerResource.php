@@ -3,8 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\PstOfficerResource\Pages;
-use App\Filament\Resources\PstOfficerResource\RelationManagers;
 use App\Models\PstOfficer;
+use App\Models\User;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -12,13 +12,13 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables;
-use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextColumn\TextColumnSize;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Filament\Facades\Filament;
 
 class PstOfficerResource extends Resource
 {
@@ -52,6 +52,27 @@ class PstOfficerResource extends Resource
                 TextInput::make('name')
                     ->label('Nama')
                     ->required(),
+                TextInput::make('email')
+                    ->label('Email')
+                    ->email()
+                    ->dehydrated(false)
+                    ->afterStateHydrated(function (TextInput $component, $record): void { // isi data awal saat mode edit
+                        if ($record?->user) {
+                            $component->state($record->user->email);
+                        }
+                    })
+                    ->required()
+                    ->unique(table: 'users', column: 'email', ignorable: fn ($record) => $record?->user),
+
+                TextInput::make('password')
+                    ->label('Password')
+                    ->password()
+                    ->revealable()
+                    ->dehydrated(false)
+                    ->required(fn (string $operation): bool => $operation === 'create')
+                    ->helperText(fn (string $operation): ?string => $operation === 'edit'
+                        ? 'Kosongkan jika tidak ingin mengubah password.'
+                        : null),
                 TextInput::make('nip')
                     ->label('NIP')
                     ->required(),
@@ -67,8 +88,15 @@ class PstOfficerResource extends Resource
                     ->label('Jenis')
                     ->options([
                         'pst' => 'pst',
-                        'non pst' => 'non pst'
+                        'non pst' => 'non pst',
                     ])
+                    ->disabled(function (): bool {
+                        /** @var User|null $user */
+                        $user = Filament::auth()->user();
+
+                        return $user?->hasRole('Petugas') ?? false;
+                    })
+                    ->dehydrated() // tetap kirim nilai lama saat save agar tidak null
                     ->required(),
                 FileUpload::make('foto')
                     ->label('Upload Foto')
@@ -90,10 +118,10 @@ class PstOfficerResource extends Resource
     {
         // table list
         return $table
-        ->modifyQueryUsing(fn (Builder $query) => $query->withCount('queueRatings'))
-        ->defaultSort(function (Builder $query): Builder {
-            return $query->orderBy('rating', 'desc')->orderBy('no_urut', 'asc');
-        })
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount('queueRatings'))
+            ->defaultSort(function (Builder $query): Builder {
+                return $query->orderBy('rating', 'desc')->orderBy('no_urut', 'asc');
+            })
             ->contentGrid([
                 'md' => 3,
                 'xl' => 4,
@@ -110,7 +138,7 @@ class PstOfficerResource extends Resource
                         ViewColumn::make('foto')
                             ->view('filament.foto-petugas'),
                     ])->extraAttributes([
-                        'class' => 'p-4'
+                        'class' => 'p-4',
                     ]),
                     Stack::make([
                         TextColumn::make('jenis')
@@ -142,6 +170,20 @@ class PstOfficerResource extends Resource
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+
+        /** @var User|null $user */
+        $user = Filament::auth()->user();
+
+        if ($user?->hasRole('petugas')) {
+            return $query->where($query->qualifyColumn('user_id'), $user->id);
+        }
+
+        return $query;
     }
 
     public static function getRelations(): array

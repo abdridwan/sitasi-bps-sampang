@@ -3,10 +3,12 @@
 namespace App\Filament\Pages;
 
 use App\Models\QueueRating;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 
 class RatingPage extends Page
 {
+    use HasPageShield;
     // icon
     protected static ?string $navigationIcon = 'heroicon-o-star';
 
