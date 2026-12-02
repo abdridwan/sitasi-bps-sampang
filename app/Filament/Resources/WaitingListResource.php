@@ -5,8 +5,10 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\WaitingListResource\Pages;
 use App\Models\GuestBook;
 use App\Models\PstOfficer;
+use App\Models\User;
 use App\Models\WaitingList;
 use App\Services\WhatsAppService;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
@@ -341,6 +343,17 @@ class WaitingListResource extends Resource
                     ->label('Antrean')
                     ->icon('heroicon-o-qr-code')
                     ->color('gray')
+                    ->visible(function (): bool {
+                        /** @var User|null $user */
+                        $user = Filament::auth()->user();
+
+                        if (! $user) {
+                            return false;
+                        }
+
+                        // Role 'Petugas' tidak bisa melihat/mengakses action QR antrean
+                        return ! $user->hasRole('petugas');
+                    })
                     ->modalHeading('Antrean')
                     ->modalContent(fn ($record) => view('filament.pages.actions.qr-antrean', ['record' => $record]))
                     ->modalSubmitAction(false)
