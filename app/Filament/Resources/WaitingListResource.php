@@ -47,6 +47,12 @@ class WaitingListResource extends Resource
     // sort
     protected static ?int $navigationSort = 0;
 
+    // navigation badge
+    public static function getNavigationBadge(): ?string
+    {
+        return static::getModel()::count();
+    } 
+
     public static function form(Form $form): Form
     {
         return $form
