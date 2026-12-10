@@ -33,7 +33,7 @@ class PojurPanelProvider extends PanelProvider
             ->default()
             ->id('pojur')
             ->path('/')
-            ->viteTheme('resources/css/filament/filament/app.css')
+            ->viteTheme('resources/css/filament/pojur/theme.css')
             ->databaseNotifications()
             ->login()
             ->brandLogo(fn() => view('filament.widgets.brand'))
