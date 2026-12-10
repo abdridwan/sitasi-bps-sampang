@@ -23,6 +23,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use App\Filament\Widgets\RankingPetugasChart;
 
 class PojurPanelProvider extends PanelProvider
 {
@@ -53,7 +54,8 @@ class PojurPanelProvider extends PanelProvider
             ->widgets([
                 PstChart::class,
                 PstOfficerChart::class,
-                MonthlyChart::class
+                MonthlyChart::class,
+                RankingPetugasChart::class
             ])
             ->middleware([
                 EncryptCookies::class,

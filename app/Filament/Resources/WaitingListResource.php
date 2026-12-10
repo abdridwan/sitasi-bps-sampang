@@ -61,7 +61,7 @@ class WaitingListResource extends Resource
                     ->label('Nama')
                     ->required(),
                 TextInput::make('instansi')
-                    ->label('Instansi')
+                    ->label('Asal/Instansi')
                     ->required(),
                 Select::make('keperluan')
                     ->label('Keperluan')
@@ -134,7 +134,7 @@ class WaitingListResource extends Resource
                 TextColumn::make('name')
                     ->label('Nama'),
                 TextColumn::make('instansi')
-                    ->label('Instansi'),
+                    ->label('Asal/Instansi'),
                 TextColumn::make('keperluan')
                     ->label('Keperluan'),
                 TextColumn::make('detail_keperluan')
