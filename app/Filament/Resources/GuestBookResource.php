@@ -7,6 +7,8 @@ use App\Filament\Resources\GuestBookResource\Pages;
 use App\Filament\Resources\GuestBookResource\RelationManagers;
 use App\Models\GuestBook;
 use App\Models\PstOfficer;
+use App\Models\User;
+use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -16,6 +18,7 @@ use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Actions\Action;
 use Filament\Tables\Actions\ExportAction;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -188,7 +191,27 @@ class GuestBookResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make()
+                Tables\Actions\DeleteAction::make(),
+                // ── Lihat QR Antrean ──
+                Action::make('lihat_antrean')
+                    ->label('Antrean')
+                    ->icon('heroicon-o-qr-code')
+                    ->color('gray')
+                    ->visible(function (): bool {
+                        /** @var User|null $user */
+                        $user = Filament::auth()->user();
+
+                        if (! $user) {
+                            return false;
+                        }
+
+                        // Role 'Petugas' tidak bisa melihat/mengakses action QR antrean
+                        return ! $user->hasRole('petugas');
+                    })
+                    ->modalHeading('Antrean')
+                    ->modalContent(fn ($record) => view('filament.pages.actions.qr-antrean', ['record' => $record]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
