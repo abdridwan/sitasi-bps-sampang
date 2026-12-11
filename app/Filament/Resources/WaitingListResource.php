@@ -7,6 +7,7 @@ use App\Models\GuestBook;
 use App\Models\PstOfficer;
 use App\Models\User;
 use App\Models\WaitingList;
+use App\Services\JadwalPetugasService;
 use App\Services\WhatsAppService;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
@@ -109,6 +110,9 @@ class WaitingListResource extends Resource
                     ->numeric(),
                 Select::make('petugas')
                     ->label('Petugas')
+                    ->default(function () {
+                        return JadwalPetugasService::getJadwalHariIni()['petugasHariIni']->name;
+                    })
                     ->options(PstOfficer::all()->pluck('name', 'name'))
                     ->required(),
                 Hidden::make('status')
