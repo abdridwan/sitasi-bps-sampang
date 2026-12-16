@@ -134,6 +134,7 @@ class GuestBookResource extends Resource
     {
         // table list
         return $table
+            ->recordUrl(null)
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama'),

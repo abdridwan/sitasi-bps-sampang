@@ -130,6 +130,7 @@ class PstOfficerResource extends Resource
                 Stack::make([
                     TextColumn::make('name')
                         ->label('Nama')
+                        ->searchable()
                         ->size(TextColumnSize::Large)
                         ->weight(FontWeight::Bold)
                         ->alignment('center'),
