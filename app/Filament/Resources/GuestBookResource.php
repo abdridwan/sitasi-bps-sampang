@@ -124,8 +124,7 @@ class GuestBookResource extends Resource
                         '16:9',
                         '4:3',
                         '1:1'
-                    ])
-                    ->required(),
+                    ]),
             ])
             ->columns(1);
     }
@@ -134,7 +133,7 @@ class GuestBookResource extends Resource
     {
         // table list
         return $table
-            ->recordUrl(null)
+            // ->recordUrl(null)
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama'),
