@@ -110,6 +110,7 @@ class WaitingListResource extends Resource
                     ->numeric(),
                 Select::make('petugas')
                     ->label('Petugas')
+                    ->searchable()
                     ->default(function () {
                         return JadwalPetugasService::getJadwalHariIni()['petugasHariIni']->name;
                     })
