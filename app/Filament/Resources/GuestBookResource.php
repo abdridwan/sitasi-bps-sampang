@@ -190,7 +190,7 @@ class GuestBookResource extends Resource
                     ->modalSubmitActionLabel('Export')
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
+                // Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
                 // ── Lihat QR Antrean ──
                 Action::make('lihat_antrean')
