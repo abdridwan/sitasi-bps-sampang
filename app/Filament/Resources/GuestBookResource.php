@@ -25,6 +25,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Storage;
 
 class GuestBookResource extends Resource
 {
@@ -161,7 +162,17 @@ class GuestBookResource extends Resource
                     ->label('Dokumentasi')
                     ->disk('public')
                     ->height(50)
-                    ->width(50),
+                    ->width(50)
+                    ->action(
+                        Action::make('previewFoto')
+                            ->modalHeading('Preview Gambar')
+                            ->modalWidth('sm') // 'xs', 'sm', 'md', 'lg'
+                            ->modalSubmitAction(false)
+                            ->modalCancelActionLabel('Tutup')
+                            ->modalContent(fn ($record) => view('filament.modals.image-preview', [
+                                'url' => $record->dokumentasi ? Storage::url($record->dokumentasi) : null,
+                            ]))
+                    ),
                 TextColumn::make('created_at')
                     ->label('Tanggal')
                     ->dateTime('d-m-Y'),
