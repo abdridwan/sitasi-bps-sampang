@@ -20,8 +20,10 @@ use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Support\Enums\ActionSize;
 use Filament\Tables;
 use Filament\Tables\Actions\Action;
+use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Cache;
@@ -171,204 +173,211 @@ class WaitingListResource extends Resource
                 //
             ])
             ->actions([
-                // Menunggu -> Diproses
-                Action::make('proses')
-                    ->label('Proses')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('warning')
-                    ->visible(fn ($record) => $record->status === 'Menunggu')
-                    ->disabled(fn ($record) => $hasActiveProcessInSameType($record))
-                    ->extraAttributes(fn ($record) => $hasActiveProcessInSameType($record) ? [
-                        'title' => "Masih ada antrian {$record->keperluan} yang sedang Diproses.",
-                        'class' => 'pointer-events-auto cursor-not-allowed',
-                    ]
-                    : [])
-                    // pengecekan ulang
-                    ->action(function ($record) use ($hasActiveProcessInSameType) {
-                        if ($hasActiveProcessInSameType($record)) {
+                ActionGroup::make([
+                    // Menunggu -> Diproses
+                    Action::make('proses')
+                        ->label('Proses')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('warning')
+                        ->visible(fn ($record) => $record->status === 'Menunggu')
+                        ->disabled(fn ($record) => $hasActiveProcessInSameType($record))
+                        ->extraAttributes(fn ($record) => $hasActiveProcessInSameType($record) ? [
+                            'title' => "Masih ada antrian {$record->keperluan} yang sedang Diproses.",
+                            'class' => 'pointer-events-auto cursor-not-allowed',
+                        ]
+                        : [])
+                        // pengecekan ulang
+                        ->action(function ($record) use ($hasActiveProcessInSameType) {
+                            if ($hasActiveProcessInSameType($record)) {
+                                Notification::make()
+                                    ->title('Tidak dapat diproses')
+                                    ->body("Sudah ada antrian {$record->jenis_pelayanan} yang sedang berstatus Diproses.")
+                                    ->danger()
+                                    ->send();
+
+                                return;
+                            }
+                            $record->update([
+                                'status' => 'Diproses',
+                                'updated_at' => now(),
+                            ]);
+                            Notification::make()->title('Status diubah menjadi Diproses')->success()->send();
+                        })
+                        ->requiresConfirmation(),
+                    // call tamu
+                    Action::make('panggil_tamu')
+                        ->label('Panggil Tamu')
+                        ->icon('heroicon-o-speaker-wave')
+                        ->color('info')
+                        ->visible(fn ($record) => $record->status === 'Diproses')
+                        ->action(function ($record) {
+                            // save cache panggilan
+                            Cache::put("panggil_tamu_{$record->id}", now()->valueOf(), now()->addMinutes(10));
+                            // update updated_at agar urutan terangkat
+                            $record->touch();
+
                             Notification::make()
-                                ->title('Tidak dapat diproses')
-                                ->body("Sudah ada antrian {$record->jenis_pelayanan} yang sedang berstatus Diproses.")
-                                ->danger()
+                                ->title("Memanggil antrean {$record->nomor_antrean}")
+                                ->info()
                                 ->send();
+                        }),
+                    // Diproses -> Selesai
+                    Action::make('selesai')
+                        ->label('Selesai')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->visible(fn ($record) => $record->status === 'Diproses')
+                        ->form([
+                            Textarea::make('catatan_konsultasi')
+                                ->label('Catatan Konsultasi')
+                                ->required()
+                                ->rows(3)
+                                ->placeholder('Tuliskan ringkasan konsultasi atau hasil pelayanan...'),
 
-                            return;
-                        }
-                        $record->update([
-                            'status' => 'Diproses',
-                            'updated_at' => now(),
-                        ]);
-                        Notification::make()->title('Status diubah menjadi Diproses')->success()->send();
-                    })
-                    ->requiresConfirmation(),
-                // call tamu
-                Action::make('panggil_tamu')
-                    ->label('Panggil Tamu')
-                    ->icon('heroicon-o-speaker-wave')
-                    ->color('info')
-                    ->visible(fn ($record) => $record->status === 'Diproses')
-                    ->action(function ($record) {
-                        // save cache panggilan
-                        Cache::put("panggil_tamu_{$record->id}", now()->valueOf(), now()->addMinutes(10));
-                        // update updated_at agar urutan terangkat
-                        $record->touch();
+                            FileUpload::make('dokumentasi')
+                                ->label('Upload Foto')
+                                ->image()
+                                ->extraInputAttributes(['capture', 'user']) // or 'environment' for rear camera
+                                ->disk('public')
+                                ->directory('dokumentasi')
+                                ->nullable(),
+                        ])
+                        ->action(function ($record, array $data) {
+                            // Pindahkan ke tabel guest_books
+                            $guestBook = new GuestBook;
+                            $guestBook->token = $record->token;
+                            $guestBook->nomor_antrean = $record->nomor_antrean;
+                            $guestBook->name = $record->name;
+                            $guestBook->instansi = $record->instansi;
+                            $guestBook->keperluan = $record->keperluan;
+                            $guestBook->detail_keperluan = $record->detail_keperluan;
+                            $guestBook->keperluan_lainnya = $record->keperluan_lainnya;
+                            $guestBook->no_hp = $record->no_hp;
+                            $guestBook->petugas = $record->petugas;
+                            $guestBook->catatan_konsultasi = $data['catatan_konsultasi'];
+                            $guestBook->dokumentasi = $data['dokumentasi'] ?? null;
+                            $guestBook->status = 'Selesai';
+                            $guestBook->save();
 
-                        Notification::make()
-                            ->title("Memanggil antrean {$record->nomor_antrean}")
-                            ->info()
-                            ->send();
-                    }),
-                // Diproses -> Selesai
-                Action::make('selesai')
-                    ->label('Selesai')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->visible(fn ($record) => $record->status === 'Diproses')
-                    ->form([
-                        Textarea::make('catatan_konsultasi')
-                            ->label('Catatan Konsultasi')
-                            ->required()
-                            ->rows(3)
-                            ->placeholder('Tuliskan ringkasan konsultasi atau hasil pelayanan...'),
+                            // Hapus dari ruang tunggu
+                            $record->delete();
 
-                        FileUpload::make('dokumentasi')
-                            ->label('Upload Foto')
-                            ->image()
-                            ->extraInputAttributes(['capture', 'user']) // or 'environment' for rear camera
-                            ->disk('public')
-                            ->directory('dokumentasi')
-                            ->nullable(),
-                    ])
-                    ->action(function ($record, array $data) {
-                        // Pindahkan ke tabel guest_books
-                        $guestBook = new GuestBook;
-                        $guestBook->token = $record->token;
-                        $guestBook->nomor_antrean = $record->nomor_antrean;
-                        $guestBook->name = $record->name;
-                        $guestBook->instansi = $record->instansi;
-                        $guestBook->keperluan = $record->keperluan;
-                        $guestBook->detail_keperluan = $record->detail_keperluan;
-                        $guestBook->keperluan_lainnya = $record->keperluan_lainnya;
-                        $guestBook->no_hp = $record->no_hp;
-                        $guestBook->petugas = $record->petugas;
-                        $guestBook->catatan_konsultasi = $data['catatan_konsultasi'];
-                        $guestBook->dokumentasi = $data['dokumentasi'] ?? null;
-                        $guestBook->status = 'Selesai';
-                        $guestBook->save();
-
-                        // Hapus dari ruang tunggu
-                        $record->delete();
-
-                        Notification::make()
-                            ->title('Data masuk Buku Tamu')
-                            ->success()
-                            ->send();
-                    }),
-
-                // ── Kirim Pemberitahuan WhatsApp ke Petugas ──
-                Action::make('kirim_wa')
-                    ->label('Kirim WA')
-                    ->icon('icon-whatsapp')
-                    ->color('success')
-                    ->visible(fn ($record) => $record->status === 'Diproses')
-                    ->modalHeading('Kirim Pemberitahuan WhatsApp ke Petugas')
-                    ->modalDescription('Periksa preview pesan di bawah sebelum mengirim.')
-                    ->modalWidth('lg')
-                    ->fillForm(function ($record): array {
-                        $officer = PstOfficer::where('name', $record->petugas)->first();
-                        $nomorHp = $officer?->nomor_hp ?? '-';
-
-                        $detail = $record->detail_keperluan === 'Lainnya'
-                            ? ($record->keperluan_lainnya ?? 'Lainnya')
-                            : $record->detail_keperluan;
-
-                        $pesan = "Assalamualaikum, Bapak/Ibu {$record->petugas}. 🙏\n\n"
-                            ."Ada tamu yang sedang menunggu pelayanan Anda di PST BPS Sampang:\n\n"
-                            ."👤 Nama           : {$record->name}\n"
-                            ."🏢 Instansi        : {$record->instansi}\n"
-                            ."📋 Keperluan       : {$record->keperluan} - {$detail}\n"
-                            ."🎫 Nomor Antrean   : {$record->nomor_antrean}\n\n"
-                            ."Mohon segera berikan pelayanan terbaik. Terima kasih! 😊\n\n"
-                            .'&copy POJUR (Pelayanan Optimal, Jujur, Unggul, dan Responsif) - BPS Kab. Sampang';
-
-                        return [
-                            'nomor_hp_petugas' => $nomorHp,
-                            'preview_pesan' => $pesan,
-                        ];
-                    })
-                    ->form([
-                        Placeholder::make('nomor_hp_petugas')
-                            ->label('📱 Dikirim ke nomor'),
-
-                        Placeholder::make('preview_pesan')
-                            ->label('📝 Preview Pesan'),
-                    ])
-                    ->action(function ($record) {
-                        $officer = PstOfficer::where('name', $record->petugas)->first();
-
-                        if (! $officer || ! $officer->nomor_hp) {
                             Notification::make()
-                                ->title('Gagal Kirim ❌')
-                                ->body("Nomor HP petugas \"{$record->petugas}\" tidak ditemukan. Pastikan data petugas PST sudah lengkap.")
-                                ->danger()
-                                ->send();
-
-                            return;
-                        }
-
-                        $detail = $record->detail_keperluan === 'Lainnya'
-                            ? ($record->keperluan_lainnya ?? 'Lainnya')
-                            : $record->detail_keperluan;
-
-                        $pesan = "Assalamualaikum, Bapak/Ibu {$record->petugas}. 🙏\n\n"
-                            ."Ada tamu yang sedang menunggu pelayanan Anda di PST BPS Sampang:\n\n"
-                            ."👤 Nama           : {$record->name}\n"
-                            ."🏢 Instansi        : {$record->instansi}\n"
-                            ."📋 Keperluan       : {$record->keperluan} - {$detail}\n"
-                            ."🎫 Nomor Antrean   : {$record->nomor_antrean}\n\n"
-                            ."Mohon segera berikan pelayanan terbaik. Terima kasih! 😊\n\n"
-                            .'© POJUR (Pelayanan Optimal, Jujur, Unggul, dan Responsif) - BPS Kab. Sampang';
-
-                        $result = WhatsAppService::send($officer->nomor_hp, $pesan);
-
-                        if ($result['success']) {
-                            Notification::make()
-                                ->title('Pemberitahuan Terkirim ✅')
-                                ->body("WA berhasil dikirim ke {$officer->name} ({$officer->nomor_hp})")
+                                ->title('Data masuk Buku Tamu')
                                 ->success()
                                 ->send();
-                        } else {
-                            Notification::make()
-                                ->title('Gagal Mengirim WA ❌')
-                                ->body("Gagal: {$result['message']}")
-                                ->danger()
-                                ->persistent()
-                                ->send();
-                        }
-                    })
-                    ->modalSubmitActionLabel('Kirim Sekarang')
-                    ->modalCancelActionLabel('Batal'),
+                        }),
 
-                // ── Lihat QR Antrean ──
-                Action::make('lihat_antrean')
-                    ->label('Antrean')
-                    ->icon('heroicon-o-qr-code')
+                    // ── Kirim Pemberitahuan WhatsApp ke Petugas ──
+                    Action::make('kirim_wa')
+                        ->label('Kirim WA')
+                        ->icon('icon-whatsapp')
+                        ->color('success')
+                        ->visible(fn ($record) => $record->status === 'Diproses')
+                        ->modalHeading('Kirim Pemberitahuan WhatsApp ke Petugas')
+                        ->modalDescription('Periksa preview pesan di bawah sebelum mengirim.')
+                        ->modalWidth('lg')
+                        ->fillForm(function ($record): array {
+                            $officer = PstOfficer::where('name', $record->petugas)->first();
+                            $nomorHp = $officer?->nomor_hp ?? '-';
+
+                            $detail = $record->detail_keperluan === 'Lainnya'
+                                ? ($record->keperluan_lainnya ?? 'Lainnya')
+                                : $record->detail_keperluan;
+
+                            $pesan = "Assalamualaikum, Bapak/Ibu {$record->petugas}. 🙏\n\n"
+                                ."Ada tamu yang sedang menunggu pelayanan Anda di PST BPS Sampang:\n\n"
+                                ."👤 Nama           : {$record->name}\n"
+                                ."🏢 Instansi        : {$record->instansi}\n"
+                                ."📋 Keperluan       : {$record->keperluan} - {$detail}\n"
+                                ."🎫 Nomor Antrean   : {$record->nomor_antrean}\n\n"
+                                ."Mohon segera berikan pelayanan terbaik. Terima kasih! 😊\n\n"
+                                .'&copy POJUR (Pelayanan Optimal, Jujur, Unggul, dan Responsif) - BPS Kab. Sampang';
+
+                            return [
+                                'nomor_hp_petugas' => $nomorHp,
+                                'preview_pesan' => $pesan,
+                            ];
+                        })
+                        ->form([
+                            Placeholder::make('nomor_hp_petugas')
+                                ->label('📱 Dikirim ke nomor'),
+
+                            Placeholder::make('preview_pesan')
+                                ->label('📝 Preview Pesan'),
+                        ])
+                        ->action(function ($record) {
+                            $officer = PstOfficer::where('name', $record->petugas)->first();
+
+                            if (! $officer || ! $officer->nomor_hp) {
+                                Notification::make()
+                                    ->title('Gagal Kirim ❌')
+                                    ->body("Nomor HP petugas \"{$record->petugas}\" tidak ditemukan. Pastikan data petugas PST sudah lengkap.")
+                                    ->danger()
+                                    ->send();
+
+                                return;
+                            }
+
+                            $detail = $record->detail_keperluan === 'Lainnya'
+                                ? ($record->keperluan_lainnya ?? 'Lainnya')
+                                : $record->detail_keperluan;
+
+                            $pesan = "Assalamualaikum, Bapak/Ibu {$record->petugas}. 🙏\n\n"
+                                ."Ada tamu yang sedang menunggu pelayanan Anda di PST BPS Sampang:\n\n"
+                                ."👤 Nama           : {$record->name}\n"
+                                ."🏢 Instansi        : {$record->instansi}\n"
+                                ."📋 Keperluan       : {$record->keperluan} - {$detail}\n"
+                                ."🎫 Nomor Antrean   : {$record->nomor_antrean}\n\n"
+                                ."Mohon segera berikan pelayanan terbaik. Terima kasih! 😊\n\n"
+                                .'© POJUR (Pelayanan Optimal, Jujur, Unggul, dan Responsif) - BPS Kab. Sampang';
+
+                            $result = WhatsAppService::send($officer->nomor_hp, $pesan);
+
+                            if ($result['success']) {
+                                Notification::make()
+                                    ->title('Pemberitahuan Terkirim ✅')
+                                    ->body("WA berhasil dikirim ke {$officer->name} ({$officer->nomor_hp})")
+                                    ->success()
+                                    ->send();
+                            } else {
+                                Notification::make()
+                                    ->title('Gagal Mengirim WA ❌')
+                                    ->body("Gagal: {$result['message']}")
+                                    ->danger()
+                                    ->persistent()
+                                    ->send();
+                            }
+                        })
+                        ->modalSubmitActionLabel('Kirim Sekarang')
+                        ->modalCancelActionLabel('Batal'),
+
+                    // ── Lihat QR Antrean ──
+                    Action::make('lihat_antrean')
+                        ->label('Antrean')
+                        ->icon('heroicon-o-qr-code')
+                        ->color('gray')
+                        ->visible(function (): bool {
+                            /** @var User|null $user */
+                            $user = Filament::auth()->user();
+
+                            if (! $user) {
+                                return false;
+                            }
+
+                            // Role 'Petugas' tidak bisa melihat/mengakses action QR antrean
+                            return ! $user->hasRole('petugas');
+                        })
+                        ->modalHeading('Antrean')
+                        ->modalContent(fn ($record) => view('filament.pages.actions.qr-antrean', ['record' => $record]))
+                        ->modalSubmitAction(false)
+                        ->modalCancelActionLabel('Tutup'),
+                ])
+                    ->label('Aksi')
+                    ->button()
                     ->color('gray')
-                    ->visible(function (): bool {
-                        /** @var User|null $user */
-                        $user = Filament::auth()->user();
-
-                        if (! $user) {
-                            return false;
-                        }
-
-                        // Role 'Petugas' tidak bisa melihat/mengakses action QR antrean
-                        return ! $user->hasRole('petugas');
-                    })
-                    ->modalHeading('Antrean')
-                    ->modalContent(fn ($record) => view('filament.pages.actions.qr-antrean', ['record' => $record]))
-                    ->modalSubmitAction(false)
-                    ->modalCancelActionLabel('Tutup'),
+                    ->size(ActionSize::ExtraSmall)
+                
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
