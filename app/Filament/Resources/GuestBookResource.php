@@ -17,6 +17,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Resources\Resource;
+use Filament\Support\Enums\MaxWidth;
 use Filament\Tables;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Actions\ExportAction;
@@ -166,7 +167,7 @@ class GuestBookResource extends Resource
                     ->action(
                         Action::make('previewFoto')
                             ->modalHeading('Preview Gambar')
-                            ->modalWidth('sm') // 'xs', 'sm', 'md', 'lg'
+                            ->modalWidth(MaxWidth::TwoExtraLarge) // 'xs', 'sm', 'md', 'lg'
                             ->modalSubmitAction(false)
                             ->modalCancelActionLabel('Tutup')
                             ->modalContent(fn ($record) => view('filament.modals.image-preview', [
